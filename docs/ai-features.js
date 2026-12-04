@@ -17,8 +17,10 @@
   "use strict";
 
   var CONFIG = {
-    // 필수: GitHub Pages 등에 올린 index.json 주소
-    INDEX_URL: "https://jonghyun-kim64.github.io/blog-ai-index/index.json",
+    // 브라우저는 경량 인덱스(본문 Chunk·Embedding 제외)를 읽는다. 전체 인덱스는 Worker 전용이며,
+    // 경량본을 받지 못했을 때만 브라우저가 대신 읽는다.
+    INDEX_URL: "https://jonghyun-kim64.github.io/blog-ai-index/index.lite.json",
+    INDEX_FALLBACK_URL: "https://jonghyun-kim64.github.io/blog-ai-index/index.json",
     // Q&A 챗봇용 Cloudflare Worker 주소 (비우면 인덱스 기반 응답만)
     WORKER_URL: "https://blog-ai-qa.jong060479.workers.dev",
     MERMAID_URL: "https://cdn.jsdelivr.net/npm/mermaid@11.17.0/dist/mermaid.esm.min.mjs",
@@ -295,13 +297,21 @@
 
   /* ---------------------------------------------------- 본문 위젯 (요약/관련 글) */
 
-  function renderSummary(article, post) {
-    if (!post.summary) return;
-    // Do not repeat a summary already written by the author.
-    var hasSummary = Array.from(article.querySelectorAll("h2,h3,blockquote>b:first-child,blockquote>strong:first-child")).some(function (h) {
+  // A summary already written by the author is never repeated.
+  function hasAuthorSummary(article) {
+    return Array.from(article.querySelectorAll("h2,h3,blockquote>b:first-child,blockquote>strong:first-child")).some(function (h) {
       return /^(핵심 요약|요약)$/.test(h.textContent.replace(/[\u200b-\u200d\ufeff]/g, "").trim());
     });
-    if (hasSummary) return;
+  }
+
+  // The editorial stylesheet reserves the summary box's slot so the article does not
+  // jump when the index arrives. Release the slot on pages that will not get a box.
+  function releaseSummarySlot() {
+    document.documentElement.classList.add("sd-no-ai-summary");
+  }
+
+  function renderSummary(article, post) {
+    if (!post.summary || hasAuthorSummary(article)) { releaseSummarySlot(); return; }
     var box = el("details", "aiblog-box aiblog-summary");
     box.appendChild(el("summary", "", '요약 보기 <span class="aiblog-badge">AI</span>'));
     box.appendChild(el("div", "", esc(post.summary)));
@@ -1538,12 +1548,24 @@
       });
   }
 
+  function loadIndex() {
+    function get(url) {
+      return fetch(url, { cache: "no-cache" }).then(function (r) {
+        if (!r.ok) throw new Error(r.status);
+        return r.json();
+      });
+    }
+    return get(CONFIG.INDEX_URL).catch(function () { return get(CONFIG.INDEX_FALLBACK_URL); });
+  }
+
   function init() {
     cleanup();
     injectCss();
     optimizeMedia(document);
-    fetch(CONFIG.INDEX_URL, { cache: "no-cache" })
-      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+    // Known before the index arrives: no article here, or the author wrote a summary.
+    var early = postIdFromUrl() && findArticleEl();
+    if (!early || hasAuthorSummary(early)) releaseSummarySlot();
+    loadIndex()
       .then(function (index) {
         var byId = {};
         index.posts.forEach(function (p) { byId[p.id] = p; });
@@ -1553,20 +1575,18 @@
 
         buildAssistant(index, curPost, byId);
 
-        if (curPost) {
-          var article = findArticleEl();
-          if (article) {
-            renderSummary(article, curPost);
-            renderArticleMeta(article, curPost);
-            renderDiagrams(article);
-            enhanceCodeBlocks(article);
-          }
-        }
+        var article = curPost && findArticleEl();
+        if (article) {
+          renderSummary(article, curPost);
+          renderArticleMeta(article, curPost);
+          renderDiagrams(article);
+          enhanceCodeBlocks(article);
+        } else releaseSummarySlot();
 
         // 홈 커버에 주제 허브·시리즈 선반 삽입 (실패해도 어시스턴트에 영향 없게)
         try { injectHome(byId); } catch (e) {}
       })
-      .catch(function (e) { console.warn("[ai-features] 인덱스 로드 실패:", e); });
+      .catch(function (e) { releaseSummarySlot(); console.warn("[ai-features] 인덱스 로드 실패:", e); });
   }
 
   if (typeof module === "object" && module.exports) {

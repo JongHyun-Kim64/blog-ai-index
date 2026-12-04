@@ -433,6 +433,10 @@
     try { archiveLayout(doc, posts); } catch (e) { console.warn("[editorial] Native archive retained", e); }
     var current = posts.find(function (p) { return canonical && p.url === canonical.href; });
     if (current) { articleLayout(doc, current); readingTools(doc, current); }
+    // Every reading tool that will appear is in place now: drop any slot the
+    // stylesheet still reserves, or all of them when this page is not catalogued.
+    var rootClasses = doc.documentElement.classList;
+    if (rootClasses.contains("sd-article-active")) rootClasses.add(current ? "sd-zone-settled" : "sd-zone-off");
   }
   return { start: start, publicPosts: publicPosts, selectPosts: selectPosts, featuredPosts: featuredPosts, latestPosts: latestPosts, slideIndex: slideIndex, buildLatest: buildLatest, topic: topic, categoryUrl: categoryUrl, categoryNames: categoryNames, progressRatio: progressRatio, syncHeaderHeight: syncHeaderHeight };
 });

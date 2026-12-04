@@ -8,6 +8,7 @@ on:
       - scripts/build_index.py
       - scripts/build_catalog.py
       - scripts/sync_catalog_metadata.py
+      - scripts/build_lite_index.py
       - scripts/requirements.txt
       - .github/workflows/update-index.yml
   schedule:
@@ -47,6 +48,9 @@ jobs:
 
       - name: 공개 글 기준 카테고리 및 제목 동기화
         run: python scripts/sync_catalog_metadata.py
+
+      - name: 브라우저용 경량 인덱스 생성 (Worker 전용 필드 제외)
+        run: python scripts/build_lite_index.py
 
       - name: 변경사항 커밋
         run: |

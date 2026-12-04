@@ -212,3 +212,35 @@ html.sd-article-active .post-recommend-wrap .tab-btn{color:var(--sd-muted)!impor
 html.sd-article-active .post-recommend-wrap .tab-btn.active{color:var(--sd-ink)!important;border-bottom-color:var(--sd-ink)!important}
 @media(max-width:900px){html.sd-archive-active .list_category{grid-template-columns:repeat(2,minmax(0,1fr))}.sd-topic-links .sd-archive-search{margin-left:0}}
 @media(max-width:600px){html.sd-archive-active #main .area_category{padding:28px 20px 0!important}html.sd-archive-active .list_category{grid-template-columns:1fr!important}.sd-archive-intro{font-size:12px}.sd-topic-links{gap:4px}html.sd-archive-active .sd-topic-links a{font-size:11px;padding:8px 10px}html.sd-article-active .area_view{padding:0 20px!important}html.sd-article-active .article_header .inner_header{padding:28px 0 22px!important}html.sd-article-active .title_post{font-size:28px!important}html.sd-article-active .sd-reader-tools{gap:12px;font-size:11px;padding:7px 0}.sd-reader-tools>a:first-child{display:none!important}.sd-copy-status{flex-basis:100%;font-size:10px}.sd-step-links{gap:14px}.sd-step-links strong{font-size:12px}.sd-context{font-size:11px}html.sd-article-active .reading-next-grid{gap:16px}}
+/* ---- Layout stability ----------------------------------------------------------
+   The reading tools are inserted by scripts that, for a first-time visitor, arrive
+   after the first paint; without help the article jumps down when they land.
+   Reserve each tool's slot here and give the space back the moment the real element
+   exists, so nothing below moves. Needs :has() - other browsers behave as before.
+   Heights are the measured boxes (height + vertical margins) of the real elements. */
+/* Breadcrumb line above the title: the same line box as .sd-context. */
+html.sd-article-active .article_header .info_text:not(:has(>.sd-context))::before{content:"";display:block;font-size:12px;line-height:1.7;height:1.7em}
+/* The skin renders the table of contents open and the editorial script then folds it.
+   Show it folded from the first paint; .sd-zone-off restores the native list. */
+html.sd-article-active:not(.sd-zone-off) #article-view .toc-container:not(.sd-compact-toc){padding:0!important;margin:0 0 10px!important;border-radius:8px!important}
+html.sd-article-active:not(.sd-zone-off) #article-view .toc-container:not(.sd-compact-toc) .toc-title{margin:0!important;padding:13px 16px!important;border:0!important;font-size:13px!important;font-weight:650!important;line-height:1.6!important}
+html.sd-article-active:not(.sd-zone-off) #article-view .toc-container:not(.sd-compact-toc) .toc-list{display:none!important}
+/* Slots above the article: tool row always, table of contents when the skin will build one (3+ headings). */
+html.sd-article-active #article-view{--sd-r-tools:48px;--sd-r-toc:0px;--sd-r-gap:16px;--sd-r-path:0px;--sd-r-steps:0px}
+/* With a table of contents still to come: tool row + its 16px margin + the folded box, whose own margin is 10px. */
+html.sd-article-active #article-view:has(>.contents_style>:is(h2,h3)~:is(h2,h3)~:is(h2,h3)){--sd-r-toc:65px;--sd-r-gap:10px}
+/* Series posts also get the reading path and the previous/next links.
+   series-ids: keep in step with PATHS in blog-navigation.js (tests/navigation.test.cjs checks). */
+html.sd-article-active:has(link[rel="canonical"]:is([href$="/95"],[href$="/96"],[href$="/97"],[href$="/98"],[href$="/104"],[href$="/105"],[href$="/106"],[href$="/107"],[href$="/108"],[href$="/109"],[href$="/110"],[href$="/111"],[href$="/112"],[href$="/113"],[href$="/114"],[href$="/115"],[href$="/116"],[href$="/117"],[href$="/118"],[href$="/119"],[href$="/120"],[href$="/121"],[href$="/122"],[href$="/123"],[href$="/124"])) #article-view{--sd-r-path:73px;--sd-r-steps:102px}
+html.sd-article-active #article-view:has(>.toc-container){--sd-r-toc:0px!important;--sd-r-gap:16px!important}
+html.sd-article-active #article-view:has(>.sd-reader-tools){--sd-r-tools:0px!important;--sd-r-gap:0px!important}
+html.sd-article-active #article-view:has(>.reading-path){--sd-r-path:0px!important}
+html.sd-article-active #article-view:has(>.sd-step-links){--sd-r-steps:0px!important}
+/* Nothing more will arrive (settled), or this page gets no tools at all (off). */
+html:is(.sd-zone-settled,.sd-zone-off) #article-view#article-view{--sd-r-tools:0px!important;--sd-r-toc:0px!important;--sd-r-gap:0px!important;--sd-r-path:0px!important;--sd-r-steps:0px!important}
+/* The slot is a block with the tool row's height and bottom margin, so it collapses with what follows exactly as the row will. */
+html.sd-article-active #article-view::before{content:"";display:block;height:calc(var(--sd-r-tools) + var(--sd-r-toc));margin-bottom:var(--sd-r-gap)}
+html.sd-article-active #article-view>.contents_style{margin-top:calc(var(--sd-r-path) + var(--sd-r-steps))}
+/* AI summary box (first child of the article): same height and margins as the folded box. */
+html.sd-article-active:not(.sd-no-ai-summary):not(.sd-zone-off) #article-view>.contents_style:not(:has(>.aiblog-summary))::before{content:"";display:block;height:60px;margin:24px 0}
+@media(max-width:600px){html.sd-article-active .article_header .info_text:not(:has(>.sd-context))::before{font-size:11px}html.sd-article-active #article-view{--sd-r-tools:43px}html.sd-article-active:has(link[rel="canonical"]:is([href$="/95"],[href$="/96"],[href$="/97"],[href$="/98"],[href$="/104"],[href$="/105"],[href$="/106"],[href$="/107"],[href$="/108"],[href$="/109"],[href$="/110"],[href$="/111"],[href$="/112"],[href$="/113"],[href$="/114"],[href$="/115"],[href$="/116"],[href$="/117"],[href$="/118"],[href$="/119"],[href$="/120"],[href$="/121"],[href$="/122"],[href$="/123"],[href$="/124"])) #article-view{--sd-r-steps:120px}}

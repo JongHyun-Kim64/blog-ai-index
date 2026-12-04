@@ -137,7 +137,8 @@
     if(!match)return;
     var id=Number(match[1]),current=byId[id];
     var article=doc.querySelector(".tt_article_useless_p_margin, .contents_style");
-    if(!current || !article)return;
+    // The stylesheet reserves slots for the reading tools; release them when this page gets none.
+    if(!current || !article){doc.documentElement.classList.add('sd-zone-off');return;}
     var series=seriesFor(id,byId);
     if(series && series.entries.length>1 && !doc.querySelector('.reading-path')){
       var nav=node('nav','reading-navigation reading-path');nav.setAttribute('aria-label','시리즈 읽는 순서');
@@ -235,24 +236,31 @@
       var isArticle=!!doc.querySelector('.tt_article_useless_p_margin, .contents_style');
       var isHome=doc.body.id==='tt-body-index' && location.pathname==='/' && !new URLSearchParams(location.search).has('page');
       var isArchive=/^tt-body-(category|search|tag|archive)$/.test(doc.body.id) && !!doc.querySelector('.area_category');
+      // Native links remain available; also release the slots reserved for the reading tools.
+      function fallback(){var c=doc.documentElement.classList;c.remove('sd-home-loading');c.add('sd-home-fallback','sd-zone-off');}
+      if(!isArticle)doc.documentElement.classList.add('sd-zone-off');
       if(!isArticle && !isHome && !isArchive)return;
       fetch(CATALOG,{cache:'no-cache'}).then(function(r){if(!r.ok)throw new Error(r.status);return r.json();})
         .then(function(data){
           if(isArticle)render(doc,data);
           if(!doc.getElementById('sd-editorial-loader')){
-            var css=doc.getElementById('sd-editorial-css'), existingCss=!!css;
-            var cssUrl='https://jonghyun-kim64.github.io/blog-ai-index/blog-editorial.css?v=20260913-1-carousel';
-            if(!css){css=doc.createElement('link');css.id='sd-editorial-css';css.rel='stylesheet';}
-            var cssChanged=css.getAttribute('href')!==cssUrl;
-            var cssReady=new Promise(function(resolve,reject){if(!cssChanged && css.sheet){resolve();return;}css.addEventListener('load',resolve,{once:true});css.addEventListener('error',reject,{once:true});});
-            if(cssChanged)css.href=cssUrl;
-            if(!existingCss)doc.head.appendChild(css);
-            var script=doc.createElement('script');script.id='sd-editorial-loader';script.src='https://jonghyun-kim64.github.io/blog-ai-index/blog-editorial.js?v=20260914-1-topics';
+            var css=doc.getElementById('sd-editorial-css'),cssReady;
+            // The <head> link serves this same file whatever its ?v= suffix: when it has
+            // loaded, do not fetch it again under another name.
+            if(css && css.sheet)cssReady=Promise.resolve();
+            else{
+              var existingCss=!!css;
+              if(!css){css=doc.createElement('link');css.id='sd-editorial-css';css.rel='stylesheet';}
+              cssReady=new Promise(function(resolve,reject){css.addEventListener('load',resolve,{once:true});css.addEventListener('error',reject,{once:true});});
+              css.href='https://jonghyun-kim64.github.io/blog-ai-index/blog-editorial.css?v=20261205-1-stable';
+              if(!existingCss)doc.head.appendChild(css);
+            }
+            var script=doc.createElement('script');script.id='sd-editorial-loader';script.src='https://jonghyun-kim64.github.io/blog-ai-index/blog-editorial.js?v=20261205-1-stable';
             var jsReady=new Promise(function(resolve,reject){script.onload=resolve;script.onerror=reject;});
             doc.body.appendChild(script);
-            Promise.all([cssReady,jsReady]).then(function(){if(window.SemiconductorEditorial)window.SemiconductorEditorial.start(doc,data);}).catch(function(){doc.documentElement.classList.remove('sd-home-loading');doc.documentElement.classList.add('sd-home-fallback');});
+            Promise.all([cssReady,jsReady]).then(function(){if(window.SemiconductorEditorial)window.SemiconductorEditorial.start(doc,data);else fallback();}).catch(fallback);
           }
-        }).catch(function(){doc.documentElement.classList.remove('sd-home-loading');doc.documentElement.classList.add('sd-home-fallback');/* Native links remain available. */});
+        }).catch(fallback);
     }
     if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',init);else init();
   }

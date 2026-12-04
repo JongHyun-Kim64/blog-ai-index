@@ -44,7 +44,7 @@ endmodule</code></pre>
     window.__requests = [];
     window.fetch = function (url, options) {
       window.__requests.push({ url:String(url), body:options && options.body });
-      if (String(url).indexOf("index.json") >= 0) {
+      if (/index(\.lite)?\.json/.test(String(url))) {
         return Promise.resolve({ ok:true, json:function () { return Promise.resolve({
           count:1,
           posts:[{

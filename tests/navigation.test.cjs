@@ -32,4 +32,16 @@ assert.equal(nav.popularPosts([{url:'/999',title:'New public post'}],80,posts)[0
 assert.deepEqual(nav.popularPosts([{url:'/999',title:''}],80,posts),[]);
 assert.equal(fs.readFileSync('skin/blog-navigation.js','utf8'),fs.readFileSync('docs/blog-navigation.js','utf8'));
 assert.equal(fs.readFileSync('skin/blog-navigation.css','utf8'),fs.readFileSync('docs/blog-navigation.css','utf8'));
+// The stylesheet reserves space for the series navigation by post id: every public
+// series post must be listed there, and nothing that is outside every series.
+const editorialCss = fs.readFileSync('skin/blog-editorial.css', 'utf8');
+const seriesRule = editorialCss.split('\n').find(line => line.includes('--sd-r-path:73px'));
+assert(seriesRule, 'series reservation rule is present');
+const reserved = [...seriesRule.matchAll(/\[href\$="\/(\d+)"\]/g)].map(m => Number(m[1]));
+assert.equal(new Set(reserved).size, reserved.length);
+const inSeries = posts.filter(p => nav.seriesFor(p.id, byId)).map(p => p.id);
+assert.deepEqual(inSeries.filter(id => !reserved.includes(id)), [], 'public series posts missing from the stylesheet');
+const everyReserved = Object.fromEntries(reserved.map(id => [id, {id}]));
+assert(reserved.every(id => nav.seriesFor(id, everyReserved)), 'stylesheet lists a post that is in no series');
+assert.equal(fs.readFileSync('skin/blog-editorial.css','utf8'),fs.readFileSync('docs/blog-editorial.css','utf8'));
 console.log(`PASS: ${posts.length} public articles: unique non-self recommendations, series order, safe URLs`);
